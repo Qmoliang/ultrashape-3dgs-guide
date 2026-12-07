@@ -4,55 +4,64 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>从 3DGS 底层原理到 UltraShape 1.0 魔改全链路完整推导教程</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet">
 <style>
 :root {
-  --bg: #f6f7f4; --paper: #ffffff; --ink: #1a2421; --muted: #5a6a65;
-  --accent: #1b7a62; --accent2: #1f5c8f; --border: #dfe5e1;
-  --warn-bg: #fff8eb; --warn-bd: #e0912a; --code-bg: #161d24; --code-fg: #e6edf3;
+  --bg: #EEF0F2; --paper: #FFFFFF; --ink: #0F1115; --body: #2A2E35; --muted: #7A7F88;
+  --accent: #FF5A1F; --accent-deep: #D9430F; --accent-soft: #FFE1D3; --border: #D4D8DF;
+  --warn-bg: #FFF7F2; --warn-bd: #FF5A1F; --code-bg: #12151B; --code-fg: #E6EDF3;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --serif: "Newsreader", "Songti SC", Georgia, serif;
+  --sans: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
-body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--ink); line-height: 1.8; }
-.top-nav { position: sticky; top: 0; z-index: 40; background: rgba(255,255,255,0.96); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); padding: 10px 20px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
-.brand { font-weight: 800; color: var(--ink); text-decoration: none; font-size: 15px; }
-.brand span { color: var(--accent); }
-.nav-links { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; font-size: 13.5px; }
-.nav-links a { color: var(--muted); text-decoration: none; font-weight: 600; }
+body { margin: 0; font-family: var(--sans); background: var(--bg); color: var(--body); line-height: 1.8; -webkit-font-smoothing: antialiased; }
+.scroll-progress { position: fixed; top: 0; left: 0; height: 2px; width: 0%; background: linear-gradient(90deg, #FF7A3C, var(--accent)); z-index: 120; pointer-events: none; transition: width .08s linear; }
+.top-nav { position: sticky; top: 0; z-index: 60; height: 56px; background: rgba(238,240,242,0.88); backdrop-filter: blur(12px); border-bottom: 1px solid rgba(196,201,207,0.7); padding: 0 clamp(16px,4vw,40px); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.brand { display: inline-flex; align-items: center; gap: 9px; font-family: var(--mono); font-weight: 600; color: var(--ink); text-decoration: none; font-size: 12.5px; letter-spacing: 0.05em; text-transform: uppercase; }
+.brand-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px rgba(255,90,31,0.75); }
+.nav-links { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: 13px; }
+.nav-links a { color: var(--body); text-decoration: none; font-weight: 500; transition: color .18s; }
 .nav-links a:hover { color: var(--accent); }
-.btn-back { background: var(--accent); color: #fff !important; padding: 5px 12px; border-radius: 7px; font-size: 12.5px; }
-.layout { max-width: 1340px; margin: 0 auto; padding: 20px 16px 72px; display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 22px; align-items: start; }
+.btn-back { font-family: var(--mono); background: var(--ink); color: #fff !important; padding: 5px 12px; border-radius: 999px; font-size: 12px; transition: background .2s; }
+.btn-back:hover { background: var(--accent) !important; }
+.layout { max-width: 1340px; margin: 0 auto; padding: 24px 18px 80px; display: grid; grid-template-columns: 276px minmax(0, 1fr); gap: 24px; align-items: start; }
 @media (max-width: 980px) { .layout { grid-template-columns: 1fr; } .toc-panel { position: static !important; max-height: none !important; } }
-.toc-panel { position: sticky; top: 62px; max-height: calc(100vh - 82px); overflow-y: auto; background: var(--paper); border: 1px solid var(--border); border-radius: 12px; padding: 14px 14px 18px; font-size: 13px; }
-.toc-title { font-weight: 800; font-size: 13.5px; color: var(--accent); margin: 0 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+.toc-panel { position: sticky; top: 72px; max-height: calc(100vh - 92px); overflow-y: auto; background: rgba(255,255,255,0.78); backdrop-filter: blur(8px); border: 1px solid var(--border); border-radius: 14px; padding: 16px 14px 20px; font-size: 13px; }
+.toc-title { font-family: var(--mono); font-weight: 600; font-size: 11.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-deep); margin: 0 0 10px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
 .toc-list { list-style: none; padding: 0; margin: 0; }
-.toc-list li { margin: 4px 0; }
-.toc-list a { display: block; text-decoration: none; color: var(--muted); padding: 3px 6px; border-radius: 6px; line-height: 1.45; }
-.toc-list a:hover { background: #eef7f4; color: var(--accent); }
+.toc-list li { margin: 3px 0; }
+.toc-list a { display: block; text-decoration: none; color: var(--muted); padding: 3px 8px; border-radius: 6px; line-height: 1.45; border-left: 2px solid transparent; transition: all .15s; }
+.toc-list a:hover { background: #FFF5F0; color: var(--accent-deep); }
+.toc-list a.active { background: #FFF2EB; color: var(--accent-deep); border-left-color: var(--accent); font-weight: 600; }
 .toc-h1 a { font-weight: 700; color: var(--ink); margin-top: 8px; }
-.toc-h2 a { padding-left: 14px; font-size: 12.3px; }
-.article-card { background: var(--paper); border: 1px solid var(--border); border-radius: 14px; padding: 30px 36px 52px; box-shadow: 0 4px 18px rgba(15,35,30,0.04); min-width: 0; }
-@media (max-width: 640px) { .article-card { padding: 20px 18px 36px; } }
-.article-card h1 { margin: 0 0 8px; font-size: 25px; line-height: 1.32; color: #102a22; }
-.subtitle { color: var(--muted); font-size: 14.5px; margin: 0 0 22px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
-.article-card h2 { font-size: 20px; margin: 34px 0 12px; padding-bottom: 6px; border-bottom: 2px solid #e4ece8; color: #133c32; scroll-margin-top: 72px; }
-.article-card h3 { font-size: 16.5px; margin: 22px 0 8px; color: #1f4e78; scroll-margin-top: 72px; }
+.toc-h2 a { padding-left: 16px; font-size: 12.2px; }
+.article-card { background: var(--paper); border: 1px solid var(--border); border-radius: 16px; padding: 34px 40px 56px; box-shadow: 0 4px 24px rgba(15,17,21,0.04); min-width: 0; }
+@media (max-width: 640px) { .article-card { padding: 22px 18px 40px; } }
+.article-card h1 { margin: 0 0 8px; font-family: var(--serif); font-weight: 400; font-size: clamp(26px, 3vw, 38px); line-height: 1.18; letter-spacing: -0.025em; color: var(--ink); }
+.subtitle { color: var(--muted); font-size: 14px; margin: 0 0 24px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+.article-card h2 { font-family: var(--serif); font-weight: 500; font-size: 23px; margin: 38px 0 14px; padding-bottom: 7px; border-bottom: 1px solid var(--border); color: var(--ink); letter-spacing: -0.015em; scroll-margin-top: 74px; }
+.article-card h3 { font-size: 16.5px; font-weight: 700; margin: 24px 0 8px; color: var(--ink); scroll-margin-top: 74px; }
 .article-card p { margin: 0 0 12px; font-size: 15px; }
 .article-card ul, .article-card ol { margin: 0 0 14px; padding-left: 22px; font-size: 15px; }
 .article-card li { margin-bottom: 6px; }
-.callout { background: #eef7f4; border: 1px solid #bfe3d7; border-left: 4px solid var(--accent); border-radius: 8px; padding: 12px 16px; margin: 16px 0; font-size: 14.2px; color: #123c30; }
-.callout.blue { background: #f2f7fc; border-color: #c6dcf0; border-left-color: var(--accent2); color: #153c5e; }
-.callout.warn { background: var(--warn-bg); border-color: #f2d091; border-left-color: var(--warn-bd); color: #693b00; }
-.eq-box { background: #fafcf9; border: 1px solid #e1eae4; border-radius: 9px; padding: 12px 16px; margin: 14px 0; overflow-x: auto; }
-code { background: #edf2ef; padding: 1px 5px; border-radius: 4px; font-size: 13.3px; font-family: Consolas, "JetBrains Mono", monospace; }
-pre { background: var(--code-bg); color: var(--code-fg); padding: 14px 16px; border-radius: 9px; overflow-x: auto; font-size: 13px; line-height: 1.55; margin: 14px 0; }
+.callout { background: #F5F7F9; border: 1px solid var(--border); border-left: 3px solid var(--ink); border-radius: 0 10px 10px 0; padding: 12px 16px; margin: 16px 0; font-size: 14.2px; color: var(--body); }
+.callout.blue { background: #FFF7F3; border-color: #FFD4BF; border-left-color: var(--accent); color: #3D1F14; }
+.callout.warn { background: var(--warn-bg); border-color: #FFD4BF; border-left-color: var(--warn-bd); color: #4A2312; }
+.eq-box { background: #FAFBFD; border: 1px solid #E1E5EB; border-radius: 10px; padding: 13px 16px; margin: 14px 0; overflow-x: auto; }
+code { background: #ECEFF3; padding: 1px 5px; border-radius: 4px; font-size: 13px; font-family: var(--mono); }
+pre { background: var(--code-bg); color: var(--code-fg); padding: 15px 18px; border-radius: 10px; overflow-x: auto; font-size: 12.8px; line-height: 1.6; margin: 14px 0; }
 pre code { background: transparent; color: inherit; padding: 0; }
-figure { margin: 18px 0; padding: 10px; border: 1px solid var(--border); border-radius: 10px; background: #fafbf9; }
-figure img { width: 100%; height: auto; border-radius: 6px; display: block; }
-figcaption { font-size: 13px; color: var(--muted); margin-top: 8px; text-align: center; }
+figure { margin: 20px 0; padding: 10px; border: 1px solid var(--border); border-radius: 12px; background: #FAFBFD; }
+figure img { width: 100%; height: auto; border-radius: 8px; display: block; }
+figcaption { font-size: 12.8px; color: var(--muted); margin-top: 8px; text-align: center; }
 table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 13.5px; }
 th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; }
-th { background: #f1f5f3; font-weight: 700; }
-.mod-badge { display: inline-block; background: #1f6fb2; color: #fff; font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; vertical-align: middle; margin-left: 6px; }
+th { background: #F4F6F8; font-family: var(--mono); font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.mod-badge { display: inline-block; background: var(--accent); color: #fff; font-family: var(--mono); font-size: 11px; font-weight: 600; padding: 2px 9px; border-radius: 999px; vertical-align: middle; margin-left: 8px; letter-spacing: 0.04em; }
 </style>
 <script>
 window.MathJax = {
@@ -63,8 +72,9 @@ window.MathJax = {
 <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js" async></script>
 </head>
 <body>
+<div class="scroll-progress" id="scrollProg"></div>
 <header class="top-nav">
-  <a class="brand" href="./">↗ 3DGS → <span>UltraShape 1.0</span> 完整推导教程</a>
+  <a class="brand" href="./"><span class="brand-dot"></span>3DGS → UltraShape 1.0 · 推导教程</a>
   <div class="nav-links">
     <a href="./" class="btn-back">← 返回实验对比首页</a>
     <a href="#ch1">1. 3DGS 底层</a>
@@ -384,5 +394,21 @@ noise_pred = (noise_pred_uncond + guidance_scale * (noise_pred_cond - noise_pred
     </div>
   </article>
 </div>
+<script>
+window.addEventListener('scroll', () => {
+  const h = document.documentElement;
+  document.getElementById('scrollProg').style.width = ((h.scrollTop / Math.max(1, h.scrollHeight - h.clientHeight)) * 100).toFixed(1) + '%';
+}, { passive: true });
+const tocLinks = [...document.querySelectorAll('.toc-list a')];
+const sections = tocLinks.map(a => document.querySelector(a.getAttribute('href'))).filter(Boolean);
+const spy = new IntersectionObserver(entries => {
+  for (const e of entries) {
+    if (e.isIntersecting) {
+      tocLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + e.target.id));
+    }
+  }
+}, { rootMargin: '-18% 0px -72% 0px' });
+sections.forEach(s => spy.observe(s));
+</script>
 </body>
 </html>
