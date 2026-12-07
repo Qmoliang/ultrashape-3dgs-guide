@@ -507,7 +507,7 @@ window.MathJax = {
       </div>
       <div class="controls" id="viewTabs"></div>
       <div class="fig-frame">
-        <img id="wbImg" src="assets/ultrashape_textured_compare.jpg" alt="实验对比图" onclick="openLightbox(this.src)">
+        <img id="wbImg" src="assets/usfair_before_after.jpg" alt="实验对比图" onclick="openLightbox(this.src)">
         <div class="fig-cap" id="wbCap"></div>
       </div>
     </div>
@@ -771,10 +771,10 @@ function renderStages(activeIdx = 0) {
 // 4. Visual Workbench
 const WORKBENCH = {
   rabbit: [
-    { label: '冠军方案：GW | M4-Pro | UltraShape 4K', img: 'assets/ultrashape_textured_compare.jpg', cap: '兔女郎 6 视角真机贴图对比：UltraShape 1.0 (512³) 既完整保留了向下握拳与水平大拇指的真实手势，又彻底清除了 M4-Pro 上的 TSDF 粗糙橘皮，搭配 4K 抗反光净底贴图达到全彩打印级效果。' },
+    { label: '★★ 冠军方案：UltraShape 1.0 + 无串色净底 + 手指沟增强 4K', img: 'assets/usfair_before_after.jpg', cap: '最终两颗星冠军版（usfair）4 视角特写对比（Color+Lit 实时光照 + Clay 灰模）：左侧/上排为 M4-Pro 4K（拳头圆润粘连、底面偏灰），下排为 UltraShape 1.0 原几何零变形 + 护脸无串色净底 + 黑色手套手指沟微对比度增强 4K，每根手指沟槽与水平大拇指清晰锐利！' },
     { label: '2025 Top-3 模型手部盲测', img: 'assets/top3_all_hands_compare.jpg', cap: '横向盲测对比（UltraShape 1.0 vs TRELLIS.2-4B vs Direct3D-S2 v1.1）：后两款纯图生 3D 模型虽表面光滑但手势朝向明显漂移；唯独 UltraShape 1.0 依托 M4-Pro 体素条件锁死双拳姿态。' },
     { label: 'Top-3 全身灰模盲测', img: 'assets/top3_all_full_compare.jpg', cap: '全身统一灰模盲测：UltraShape 1.0 在身体比例、双马尾与衣裙褶皱上与真实 3DGS 底座贴合度最高（ICP RMSE < 0.25 mm）。' },
-    { label: '护脸净底 + 手指沟增强前后', img: 'assets/usfair_before_after.jpg', cap: '魔改 #4 消融对比：下巴底面彻底去灰且零红发/紫领串色，正面五官 100% 锐利，黑色手套指缝立体感显著增强。' },
+    { label: '早期对照：GW | M4-Pro | UltraShape 初版无光照', img: 'assets/ultrashape_textured_compare.jpg', cap: '早期无光照对照留档（在加入手指沟微对比度增强与实时光照之前），用于对比展示第 4 阶段暗沟增强的提升。' },
     { label: '仰视底面去灰对比', img: 'assets/routeA_underside_compare.jpg', cap: '仰视视角对比：通过朝下法线门控与表面图色度扩散，彻底消除 3DGS 在相机俯拍盲区残留的灰黑暗斑。' }
   ],
   sona: [
