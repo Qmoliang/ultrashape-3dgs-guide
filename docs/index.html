@@ -180,11 +180,12 @@ nav.nav a.nav-cta:hover {
   clip-path: inset(0 50% 0 0);
   background: #0F1218;
 }
-.scan-left img { filter: saturate(0.25) contrast(1.06) brightness(0.72); }
+.scan-left img { filter: saturate(0.88) contrast(1.02) brightness(0.92); }
 .scan-code-overlay {
-  position: absolute; inset: 0; padding: 20px 24px;
-  background: linear-gradient(90deg, rgba(15,18,24,0.88) 0%, rgba(15,18,24,0.58) 72%, rgba(15,18,24,0.22) 100%);
-  font-family: var(--mono); font-size: 12px; line-height: 1.65; color: #B8C0CC;
+  position: absolute; top: 14px; left: 14px; max-width: 440px; padding: 12px 15px;
+  border-radius: 10px; border: 1px solid rgba(255,255,255,0.14);
+  background: rgba(15,18,24,0.78); backdrop-filter: blur(8px);
+  font-family: var(--mono); font-size: 11.5px; line-height: 1.55; color: #C5CDD8;
   overflow: hidden; pointer-events: none;
 }
 .scan-code-overlay .cm { color: #6E7685; }
@@ -397,11 +398,11 @@ window.MathJax = {
     <div class="scanner-viewport" id="scanViewport">
       <!-- Right (After / Clean) -->
       <div class="scan-layer scan-right">
-        <img id="scanImgRight" src="assets/usfair_before_after.jpg" alt="魔改后成品">
+        <img id="scanImgRight" src="assets/rabbit_scan_after.jpg" alt="魔改后成品">
       </div>
       <!-- Left (Before / Technical Source) -->
       <div class="scan-layer scan-left" id="scanLeft">
-        <img id="scanImgLeft" src="assets/top3_all_hands_compare.jpg" alt="魔改前基线">
+        <img id="scanImgLeft" src="assets/rabbit_scan_before.jpg" alt="魔改前基线">
         <div class="scan-code-overlay" id="scanCode"></div>
       </div>
       <canvas id="sparkCanvas"></canvas>
@@ -571,13 +572,13 @@ document.querySelectorAll('.sec').forEach(el => obs.observe(el));
 // 2. Signature Scanner Comparison Interactive Beam + Orange Particle Sparks
 const SCAN_MODES = {
   rabbit: {
-    leftImg: 'assets/top3_all_hands_compare.jpg',
-    rightImg: 'assets/usfair_before_after.jpg',
-    tagL: 'BEFORE · 纯图生3D / 未净底',
-    tagR: 'AFTER · 冠军 UltraShape 4K',
+    leftImg: 'assets/rabbit_scan_before.jpg',
+    rightImg: 'assets/rabbit_scan_after.jpg',
+    tagL: 'BEFORE · M4-Pro 4K（手部粘连/粗糙）',
+    tagR: 'AFTER · 冠军 UltraShape 1.0 4K（指缝清晰/净底）',
     pillL: 'SI = 0',
-    pillR: '零变形 + 零串色净底',
-    cap: '拖动橙色扫描光束：左侧揭示底层表面图扩散公式与原始基线，右侧展示「UltraShape 1.0 原几何零变形 + 护脸无串色净底 + 手指沟微对比度增强」4K 最终成品。',
+    pillR: '零变形 + 手指沟增强',
+    cap: '同相机像素级对齐扫描对比：拖动橙色光束对比左侧 M4-Pro（双拳圆润粘连、底面偏灰）与右侧最终两颗星冠军版（UltraShape 1.0 原几何零变形 + 清晰手指沟 + 护脸无串色 4K 净底）。',
     code: `<span class="cm">// Stage 4 · Face-Safe Surface-Graph Chroma Diffusion</span>
 <span class="kw">solve</span> (D_anchor + λ · L_chroma) · C_Lab = D_anchor · C_raw
 <span class="kw">edge_weight</span> w_ij = exp(-||Δab_ij||² / (2 · <span class="val">10.5²</span>))
