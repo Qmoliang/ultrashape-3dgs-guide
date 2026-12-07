@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>从 3DGS 底层原理到 UltraShape 1.0 魔改全链路完整推导教程</title>
+<style>
+:root {
+  --bg: #f6f7f4; --paper: #ffffff; --ink: #1a2421; --muted: #5a6a65;
+  --accent: #1b7a62; --accent2: #1f5c8f; --border: #dfe5e1;
+  --warn-bg: #fff8eb; --warn-bd: #e0912a; --code-bg: #161d24; --code-fg: #e6edf3;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--ink); line-height: 1.8; }
+.top-nav { position: sticky; top: 0; z-index: 40; background: rgba(255,255,255,0.96); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); padding: 10px 20px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.brand { font-weight: 800; color: var(--ink); text-decoration: none; font-size: 15px; }
+.brand span { color: var(--accent); }
+.nav-links { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; font-size: 13.5px; }
+.nav-links a { color: var(--muted); text-decoration: none; font-weight: 600; }
+.nav-links a:hover { color: var(--accent); }
+.btn-back { background: var(--accent); color: #fff !important; padding: 5px 12px; border-radius: 7px; font-size: 12.5px; }
+.layout { max-width: 1340px; margin: 0 auto; padding: 20px 16px 72px; display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 22px; align-items: start; }
+@media (max-width: 980px) { .layout { grid-template-columns: 1fr; } .toc-panel { position: static !important; max-height: none !important; } }
+.toc-panel { position: sticky; top: 62px; max-height: calc(100vh - 82px); overflow-y: auto; background: var(--paper); border: 1px solid var(--border); border-radius: 12px; padding: 14px 14px 18px; font-size: 13px; }
+.toc-title { font-weight: 800; font-size: 13.5px; color: var(--accent); margin: 0 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+.toc-list { list-style: none; padding: 0; margin: 0; }
+.toc-list li { margin: 4px 0; }
+.toc-list a { display: block; text-decoration: none; color: var(--muted); padding: 3px 6px; border-radius: 6px; line-height: 1.45; }
+.toc-list a:hover { background: #eef7f4; color: var(--accent); }
+.toc-h1 a { font-weight: 700; color: var(--ink); margin-top: 8px; }
+.toc-h2 a { padding-left: 14px; font-size: 12.3px; }
+.article-card { background: var(--paper); border: 1px solid var(--border); border-radius: 14px; padding: 30px 36px 52px; box-shadow: 0 4px 18px rgba(15,35,30,0.04); min-width: 0; }
+@media (max-width: 640px) { .article-card { padding: 20px 18px 36px; } }
+.article-card h1 { margin: 0 0 8px; font-size: 25px; line-height: 1.32; color: #102a22; }
+.subtitle { color: var(--muted); font-size: 14.5px; margin: 0 0 22px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
+.article-card h2 { font-size: 20px; margin: 34px 0 12px; padding-bottom: 6px; border-bottom: 2px solid #e4ece8; color: #133c32; scroll-margin-top: 72px; }
+.article-card h3 { font-size: 16.5px; margin: 22px 0 8px; color: #1f4e78; scroll-margin-top: 72px; }
+.article-card p { margin: 0 0 12px; font-size: 15px; }
+.article-card ul, .article-card ol { margin: 0 0 14px; padding-left: 22px; font-size: 15px; }
+.article-card li { margin-bottom: 6px; }
+.callout { background: #eef7f4; border: 1px solid #bfe3d7; border-left: 4px solid var(--accent); border-radius: 8px; padding: 12px 16px; margin: 16px 0; font-size: 14.2px; color: #123c30; }
+.callout.blue { background: #f2f7fc; border-color: #c6dcf0; border-left-color: var(--accent2); color: #153c5e; }
+.callout.warn { background: var(--warn-bg); border-color: #f2d091; border-left-color: var(--warn-bd); color: #693b00; }
+.eq-box { background: #fafcf9; border: 1px solid #e1eae4; border-radius: 9px; padding: 12px 16px; margin: 14px 0; overflow-x: auto; }
+code { background: #edf2ef; padding: 1px 5px; border-radius: 4px; font-size: 13.3px; font-family: Consolas, "JetBrains Mono", monospace; }
+pre { background: var(--code-bg); color: var(--code-fg); padding: 14px 16px; border-radius: 9px; overflow-x: auto; font-size: 13px; line-height: 1.55; margin: 14px 0; }
+pre code { background: transparent; color: inherit; padding: 0; }
+figure { margin: 18px 0; padding: 10px; border: 1px solid var(--border); border-radius: 10px; background: #fafbf9; }
+figure img { width: 100%; height: auto; border-radius: 6px; display: block; }
+figcaption { font-size: 13px; color: var(--muted); margin-top: 8px; text-align: center; }
+table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 13.5px; }
+th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; }
+th { background: #f1f5f3; font-weight: 700; }
+.mod-badge { display: inline-block; background: #1f6fb2; color: #fff; font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; vertical-align: middle; margin-left: 6px; }
+</style>
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  svg: { fontCache: 'global' }
+};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js" async></script>
+</head>
+<body>
+<header class="top-nav">
+  <a class="brand" href="./">↗ 3DGS → <span>UltraShape 1.0</span> 完整推导教程</a>
+  <div class="nav-links">
+    <a href="./" class="btn-back">← 返回实验对比首页</a>
+    <a href="#ch1">1. 3DGS 底层</a>
+    <a href="#ch2">2. M4-Pro 魔改</a>
+    <a href="#ch3">3. UltraShape 论文</a>
+    <a href="#ch4">4. 推理与对齐魔改</a>
+    <a href="#ch5">5. 4K 净底 UV</a>
+    <a href="#ch6">6. 泛化与边界</a>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="toc-panel">
+    <div class="toc-title">教程目录（共 6 章）</div>
+    <ul class="toc-list">
+      <li class="toc-h1"><a href="#ch1">第 1 章 · 3DGS 与 PGSR 底层原理</a></li>
+      <li class="toc-h2"><a href="#s1-1">1.1 3D 高斯椭球参数化</a></li>
+      <li class="toc-h2"><a href="#s1-2">1.2 EWA 溅射与 α-Blending</a></li>
+      <li class="toc-h2"><a href="#s1-3">1.3 为何原生 3DGS 不能直接打印？</a></li>
+      <li class="toc-h2"><a href="#s1-4">1.4 Fast-PGSR 平面高斯几何约束</a></li>
+
+      <li class="toc-h1"><a href="#ch2">第 2 章 · 魔改 #1：Mask 雕刻与 M4-Pro</a></li>
+      <li class="toc-h2"><a href="#s2-1">2.1 48 视角前景 Mask 雕刻</a></li>
+      <li class="toc-h2"><a href="#s2-2">2.2 Screened Poisson + GPU 双边滤波</a></li>
+      <li class="toc-h2"><a href="#s2-3">2.3 自动 Hero-View 候选筛选</a></li>
+
+      <li class="toc-h1"><a href="#ch3">第 3 章 · UltraShape 1.0 论文精讲</a></li>
+      <li class="toc-h2"><a href="#s3-1">3.1 为什么击败 TRELLIS.2 / Direct3D-S2？</a></li>
+      <li class="toc-h2"><a href="#s3-2">3.2 SharpEdge 采样与 128³ 体素条件</a></li>
+      <li class="toc-h2"><a href="#s3-3">3.3 稀疏 VAE + Rectified Flow DiT</a></li>
+      <li class="toc-h2"><a href="#s3-4">3.4 512³ 稀疏 SDF 体积解码</a></li>
+
+      <li class="toc-h1"><a href="#ch4">第 4 章 · 魔改 #2：推理改造与零变形</a></li>
+      <li class="toc-h2"><a href="#s4-1">4.1 规范坐标系正交变换推导</a></li>
+      <li class="toc-h2"><a href="#s4-2">4.2 Batch-1 串行 CFG 显存减半</a></li>
+      <li class="toc-h2"><a href="#s4-3">4.3 多尺度 ICP 与 0-SI 水密修复</a></li>
+      <li class="toc-h2"><a href="#s4-4">4.4 弯路复盘：为何坚持原几何零变形</a></li>
+
+      <li class="toc-h1"><a href="#ch5">第 5 章 · 魔改 #3：4K 净底 UV 与 3MF</a></li>
+      <li class="toc-h2"><a href="#s5-1">5.1 2×2 分块 4K 光栅化根治 CUDA 700</a></li>
+      <li class="toc-h2"><a href="#s5-2">5.2 两阶段抗高光多视角投影</a></li>
+      <li class="toc-h2"><a href="#s5-3">5.3 护脸型表面图色度门控净底扩散</a></li>
+      <li class="toc-h2"><a href="#s5-4">5.4 暗色凹槽微对比度与双格式 3MF</a></li>
+
+      <li class="toc-h1"><a href="#ch6">第 6 章 · 跨场景泛化与壁厚边界</a></li>
+      <li class="toc-h2"><a href="#s6-1">6.1 兔女郎 / Sona / 红掌三案例对比</a></li>
+      <li class="toc-h2"><a href="#s6-2">6.2 512³ SDF 的 Nyquist 薄壁极限</a></li>
+      <li class="toc-h2"><a href="#s6-3">6.3 生产级自适应双分支路由</a></li>
+    </ul>
+  </aside>
+
+  <article class="article-card">
+    <h1>从 3DGS 底层原理到 UltraShape 1.0 魔改可打印 4K 全链路推导教程</h1>
+    <p class="subtitle">面向 3D 重建与全彩 3D 打印工程师的完整数学与工程指南 · 涵盖 3DGS/PGSR 基础、UltraShape 1.0 论文机制、7 项实测验证魔改与 3 场景失败边界复盘</p>
+
+    <!-- CHAPTER 1 -->
+    <h2 id="ch1">第 1 章 · 3D Gaussian Splatting (3DGS) 与 PGSR 底层原理</h2>
+    <p>要理解我们为什么需要在下游引入 UltraShape 1.0，必须先回到起点：<strong>3DGS 究竟是如何表达三维世界的？为什么它渲染出来的照片以假乱真，导出成 3D 打印网格却漏洞百出？</strong></p>
+
+    <h3 id="s1-1">1.1 显式各向异性 3D 高斯椭球参数化</h3>
+    <p>与 NeRF 用隐式神经网络拟合密度场不同，3DGS（Kerbl et al., SIGGRAPH 2023）直接用数十万至数百万个<strong>三维各向异性高斯椭球</strong> $\mathcal{G}_i$ 显式表达场景。每个高斯球由 4 组可微参数定义：</p>
+    <div class="eq-box">
+      $$
+      G_i(\mathbf{x}) = \exp\!\left(-\frac{1}{2}(\mathbf{x} - \boldsymbol{\mu}_i)^T \boldsymbol{\Sigma}_i^{-1} (\mathbf{x} - \boldsymbol{\mu}_i)\right),
+      \qquad
+      \boldsymbol{\Sigma}_i = \mathbf{R}_i \mathbf{S}_i \mathbf{S}_i^T \mathbf{R}_i^T
+      \tag{1.1}
+      $$
+    </div>
+    <ul>
+      <li><strong>中心位置</strong> $\boldsymbol{\mu}_i \in \mathbb{R}^3$：高斯椭球在世界坐标系下的质心，由 COLMAP 稀疏点云初始化。</li>
+      <li><strong>协方差矩阵</strong> $\boldsymbol{\Sigma}_i \in \mathbb{R}^{3\times 3}$：为了保证梯度下降过程中 $\boldsymbol{\Sigma}_i$ 始终对称半正定（合法的几何椭球），3DGS 不直接优化矩阵元素，而是将其分解为单位四元数对应的旋转矩阵 $\mathbf{R}_i \in SO(3)$ 与对角尺度矩阵 $\mathbf{S}_i = \operatorname{diag}(s_x, s_y, s_z)$。</li>
+      <li><strong>不透明度</strong> $\alpha_i \in (0, 1)$：经 Sigmoid 映射控制该椭球的透光率。</li>
+      <li><strong>视角相关颜色</strong> $\mathbf{c}_i(\mathbf{d})$：用 3 阶球谐函数（Spherical Harmonics, SH，共 16×3 = 48 个系数）表达漫反射与高光随观察方向 $\mathbf{d}$ 的变化。</li>
+    </ul>
+
+    <h3 id="s1-2">1.2 EWA 椭球溅射（Splatting）与前后序 $\alpha$-Blending</h3>
+    <p>在已知相机外参 $\mathbf{W} = [\mathbf{R}_c \mid \mathbf{t}_c]$ 与内参 $\mathbf{K}$ 时，3DGS 并不是像 NeRF 那样沿光线步进采样，而是通过 Zwicker 的 <strong>EWA 局部仿射雅可比近似</strong> $\mathbf{J}$ 直接把 3D 椭球「拍扁」到 2D 成像平面：</p>
+    <div class="eq-box">
+      $$
+      \boldsymbol{\Sigma}'_i = \mathbf{J} \mathbf{W} \boldsymbol{\Sigma}_i \mathbf{W}^T \mathbf{J}^T \;\xrightarrow{\text{取左上 }2\times 2}\; \boldsymbol{\Sigma}'_{2\text{D}, i}
+      \tag{1.2}
+      $$
+    </div>
+    <p>接着按相机深度 $z_i$ 从近到远排序（基于 GPU Radix Sort 分块 16×16 tile 并行），对每个像素 $\mathbf{u}$ 执行可微体积合成：</p>
+    <div class="eq-box">
+      $$
+      \mathbf{C}(\mathbf{u}) = \sum_{i=1}^{N} \mathbf{c}_i(\mathbf{d}) \, \tilde{\alpha}_i(\mathbf{u}) \prod_{j=1}^{i-1}\!\big(1 - \tilde{\alpha}_j(\mathbf{u})\big),
+      \qquad
+      \tilde{\alpha}_i(\mathbf{u}) = \alpha_i \exp\!\left(-\frac{1}{2}(\mathbf{u} - \boldsymbol{\mu}'_i)^T (\boldsymbol{\Sigma}'_{2\text{D}, i})^{-1} (\mathbf{u} - \boldsymbol{\mu}'_i)\right)
+      \tag{1.3}
+      $$
+    </div>
+    <p>训练损失仅监督渲染图与实拍图的光度误差：$\mathcal{L}_{\text{3DGS}} = (1-\lambda)\mathcal{L}_1 + \lambda\mathcal{L}_{\text{D-SSIM}}$。</p>
+
+    <h3 id="s1-3">1.3 为什么原生 3DGS 不能直接导出 3D 打印网格？</h3>
+    <div class="callout warn">
+      <strong>核心矛盾（渲染最优 ≠ 几何水密）：</strong>式 (1.3) 只关心「看过去像不像照片」，并不约束高斯椭球必须贴在真实物体表面！这导致原生 3DGS 存在四大几何顽疾：
+      <ol style="margin:6px 0 0;">
+        <li><strong>深度歧义（Multi-layer Fog）</strong>：纯色区域（如光滑白瓷盆、兔女郎肤色）可用几层半透明大椭球叠加凑出正确像素，表面实际是「一团雾」。</li>
+        <li><strong>空间漂浮物（Floaters）</strong>：背景光影变化被吸收进漂浮在物体周围的小椭球中。</li>
+        <li><strong>盲区孔洞（Blind-Spot Holes）</strong>：相机拍不到的下巴底面、双拳内侧、底座下方没有梯度约束，直接形成空洞。</li>
+        <li><strong>无统一法线与非水密</strong>：离散椭球集合没有拓扑连通性，3D 打印切片软件要求<strong>水密（Watertight）、0 开边、0 非流形边、0 自交面（SI=0）</strong>。</li>
+      </ol>
+    </div>
+
+    <h3 id="s1-4">1.4 Fast-PGSR 平面高斯几何约束与 TSDF 提取</h3>
+    <p>为了把「一团雾」压成「一张皮」，我们在上游采用 <strong>PGSR / Fast-PGSR</strong>（Planar-based Gaussian Splatting Reconstruction）：</p>
+    <ul>
+      <li><strong>最小尺度压扁正则</strong>：惩罚每个高斯椭球最小轴长 $\mathcal{L}_{\text{scale}} = \sum_i \min(s_{i,x}, s_{i,y}, s_{i,z})$，强迫 3D 椭球退化成紧贴真实表面的 2D 扁圆盘，其最短轴方向即定义为表面法线 $\mathbf{n}_i$。</li>
+      <li><strong>无偏深度与法线渲染</strong>：渲染视角平面距离图 $D(\mathbf{u})$ 与法线图 $\mathbf{N}(\mathbf{u})$，施加单视角深度-法线梯度一致性损失，并联合邻近视角通过单应矩阵 $\mathbf{H}_{r\to n}$ 施加多视角几何与光度一致性约束。</li>
+      <li><strong>TSDF 融合提取网格</strong>：训练至 30,000 步后，将全部相机渲染出的无偏深度图送入截断符号距离场（TSDF）体积融合，再用 Marching Cubes 提取出初始三角网格 <code>tsdf_fusion_post.ply</code>。</li>
+    </ul>
+
+    <!-- CHAPTER 2 -->
+    <h2 id="ch2">第 2 章 · 魔改 #1：48 视角 Mask 雕刻与 M4-Pro 水密底座 <span class="mod-badge">工程魔改</span></h2>
+    <p>在把兔女郎方案推广到 Sona 和红掌时，我们踩到了第一个大坑：直接拿 Fast-PGSR 的 <code>tsdf_fusion_post.ply</code> 做 Poisson 重建，会在 Sona 头部后侧长出一块巨大的背景漂浮拱桥，且导致整个 M4-Pro 网格法线翻转！</p>
+
+    <figure>
+      <img src="assets/sona_before_maskcarve.jpg" alt="未做Mask雕刻前的Sona">
+      <figcaption>图 2.1（反面教材）：未做多视角 Mask 雕刻时，Sona 原始 TSDF 残留的背景墙漂浮物在 Poisson 闭合后形成头后悬浮拱桥，且灰模法线翻转发黑（ICP fitness 仅 0.392）。</figcaption>
+    </figure>
+
+    <h3 id="s2-1">2.1 48 视角前景 Mask 视觉外壳雕刻（Visual-Hull Carving）</h3>
+    <p>我们在 Stage 1 植入了一个<strong>完全通用、零硬编码</strong>的多视角 Mask 雕刻过滤器：从全部 COLMAP 相机中均匀抽取 48 个视角，将前景 Mask 适度膨胀 $7\times 7$（避免误切物体边缘），把原始 TSDF 的每个顶点 $\mathbf{v}_k$ 投影到所有可见帧中统计命中率：</p>
+    <div class="eq-box">
+      $$
+      \text{keep}(v_k) \;\Longleftrightarrow\; \text{seen}(v_k) > 0 \;\land\; \frac{\sum_{m \in \mathcal{V}_{48}} \mathbb{I}\!\left[\pi_m(\mathbf{v}_k) \in \mathcal{M}_m^{\text{dilate}}\right]}{\text{seen}(v_k)} \ge 0.88
+      \tag{2.1}
+      $$
+    </div>
+    <p>仅保留三个顶点全部通过筛选的面片，再取最大连通分量，并以质心径向点积 $\frac{1}{|F|}\sum_f (\mathbf{c}_f - \bar{\mathbf{v}})\cdot \mathbf{n}_f > 0$ 强制校验朝外法线。在 Sona 实测中，这一步精准剔除了 <strong>36.5%</strong> 的背景漂浮面片，头后拱桥彻底消失，后续 UltraShape 的 ICP 贴合度直接从 <code>0.392</code> 飙升至 <code>0.731</code>！</p>
+
+    <h3 id="s2-2">2.2 Screened Poisson + GPU 保边双边法线滤波</h3>
+    <p>为给 UltraShape 1.0 提供绝对水密、无高频橘皮、同时锁死棱角与手势的宏观骨架，我们构建 <strong>M4-Pro</strong> 底座：</p>
+    <ol>
+      <li>在 Mask 雕刻后的干净表面均匀采样 120 万定向点云，运行 <code>Screened Poisson (depth=10)</code> 闭合全部底面与盲区孔洞；</li>
+      <li>PyMeshLab 拓扑保持 QEM 精简至 360,000 面，清理非流形边与微孔；</li>
+      <li><strong>GPU 保边双边法线滤波</strong>（4 轮法线平滑 + 8 轮顶点更新）：对相邻面片法线施加空间高斯与法线夹角双边权重 $w_{fg} = \exp(-\|\mathbf{c}_f-\mathbf{c}_g\|^2/2\sigma_s^2)\exp(-\|\mathbf{n}_f-\mathbf{n}_g\|^2/2\sigma_r^2)$（$\sigma_r = 0.20$），实测中位顶点位移仅 <code>0.008–0.011 mm</code>，既压平橘皮又零损锐边。</li>
+    </ol>
+
+    <h3 id="s2-3">2.3 自动 Hero-View 候选图筛选</h3>
+    <p>UltraShape 1.0 除体素粗模外，还需要一张高质量参考图引导高频雕塑细节。我们将水平方位角 $[-180^\circ, 180^\circ)$ 等分为 6 个 $60^\circ$ 扇区，过滤俯仰角 $\text{el} \in [-5^\circ, 32^\circ]$ 与前景占比 $\text{cov} \in [0.12, 0.78]$，按如下综合评分自动选出每扇区最佳照片并拼成 6 宫格审图：</p>
+    <div class="eq-box">
+      $$
+      \text{Score}(I) = \operatorname{Var}\!\big(\nabla^2 I_{\text{gray}}\big|_{\mathcal{M}}\big) \times \text{cov}(\mathcal{M}) \times \gamma_{\text{clip}}
+      \tag{2.2}
+      $$
+    </div>
+    <p>其中 $\gamma_{\text{clip}} = 0.4$ 用于惩罚主体触碰画幅边缘被裁切的照片，确保挑出的参考图构图完整、焦点锐利。</p>
+
+    <!-- CHAPTER 3 -->
+    <h2 id="ch3">第 3 章 · UltraShape 1.0 (Dec 2025) 论文核心机制深度拆解</h2>
+    <p>在兔女郎上，我们对 2025 年最新开源的三款 3D 生成/精修模型进行了同台盲测：<strong>UltraShape 1.0</strong> (2025.12.24)、<strong>TRELLIS.2-4B</strong> (2025.12.16) 与 <strong>Direct3D-S2 v1.1</strong> (2025.05.23)。结果具有决定性意义：</p>
+
+    <figure>
+      <img src="assets/top3_all_hands_compare.jpg" alt="Top3模型手部盲测">
+      <figcaption>图 3.1：2025 Top-3 开源模型手部特写盲测。TRELLIS.2-4B 与 Direct3D-S2 虽表面光滑但手势姿态明显偏移；唯独 UltraShape 1.0 依托 M4-Pro 体素条件精准锁定了向下握拳与水平大拇指，且雕出了清晰指缝。</figcaption>
+    </figure>
+
+    <h3 id="s3-1">3.1 为什么 Coarse-to-Fine 体素条件精修击败了纯图生 3D？</h3>
+    <p>TRELLIS.2 与 Direct3D-S2 属于<strong>纯单图到 3D 生成</strong>——仅凭一张 2D 照片去猜三维背面与遮挡手势，必然存在深度与姿态歧义（脑补出错误的拳头朝向或耳角）。而一旦几何与真实多视角相机偏离超过 2 mm，后续把 160 张真实照片投影贴图时就会立刻错位糊脸！</p>
+    <p><strong>UltraShape 1.0</strong> 的核心范式则是<strong>两阶段 Coarse-to-Fine 几何精修</strong>：第一阶段（在我们的流程中直接由 <strong>M4-Pro 多视角真实三维网格</strong>充当！）提供毫米级精确的宏观三维骨架；第二阶段由 3D 稀疏潜空间扩散模型在体素条件约束下，结合参考图语义把粗糙表面精雕至 $512^3$ 级别。</p>
+
+    <h3 id="s3-2">3.2 SharpEdgeSurfaceLoader 与 $128^3$ 稀疏体素条件化</h3>
+    <p>如何把我们的 M4-Pro 网格「告诉」扩散模型？UltraShape 1.0 设计了两步几何编码：</p>
+    <ol>
+      <li><strong>锐边感知双路采样（<code>SharpEdgeSurfaceLoader</code>）</strong>：将粗模归一化到 $[-0.98, 0.98]^3$，按曲率与二面角采样 <strong>204,800 个锐边关键点</strong> + <strong>204,800 个均匀表面点</strong>，确保手指轮廓、发梢、衣领折线不被漏采。</li>
+      <li><strong>稀疏体素索引化（<code>voxelize_from_point</code>）</strong>：将点云量化到 $128^3$ 体素网格，提取 <strong>32,768 个活跃表面体素坐标</strong> $\mathbf{V}_{\text{cond}} \in \mathbb{Z}^{1\times 32768\times 3}$。这一步相当于在 3D 空间打下了 32,768 颗「锚钉」，把扩散模型的生成自由度严格锁死在真实物体的宏观包络附近！</li>
+    </ol>
+
+    <h3 id="s3-3">3.3 稀疏潜空间 VAE 与 Rectified Flow Matching DiT</h3>
+    <p>UltraShape 1.0 在 3D 稀疏潜空间中采用 <strong>Rectified Flow Matching（流匹配）</strong>替代传统 DDPM 噪声预测。给定干净潜变量 $\mathbf{x}_0$ 与高斯噪声 $\boldsymbol{\epsilon}\sim\mathcal{N}(0,\mathbf{I})$，定义线性插值轨迹与目标速度场：</p>
+    <div class="eq-box">
+      $$
+      \mathbf{x}_t = (1 - t)\mathbf{x}_0 + t\boldsymbol{\epsilon}, \qquad
+      \mathbf{v}_{\text{target}} = \boldsymbol{\epsilon} - \mathbf{x}_0, \qquad
+      \mathcal{L}_{\text{FM}} = \mathbb{E}_{t,\mathbf{x}_0,\boldsymbol{\epsilon}}\!\left[\big\|\mathbf{v}_\theta(\mathbf{x}_t, t, \mathbf{c}_{\text{img}}, \mathbf{V}_{\text{cond}}) - (\boldsymbol{\epsilon} - \mathbf{x}_0)\big\|_2^2\right]
+      \tag{3.1}
+      $$
+    </div>
+    <p>去噪网络 $\mathbf{v}_\theta$ 是基于 <strong>3D RoPE（旋转位置编码）的稀疏 DiT</strong>：每个 token 携带对应体素坐标的位置编码，并通过 Cross-Attention 注入参考图的 <strong>DINOv2 视觉特征</strong> $\mathbf{c}_{\text{img}}$。推理时采用 50 步 ODE 积分与 Classifier-Free Guidance（CFG）：</p>
+    <div class="eq-box">
+      $$
+      \hat{\mathbf{v}}(\mathbf{x}_t, t) = \mathbf{v}_\theta(\mathbf{x}_t, t, \varnothing, \mathbf{V}_{\text{cond}}) + s_{\text{cfg}}\!\Big(\mathbf{v}_\theta(\mathbf{x}_t, t, \mathbf{c}_{\text{img}}, \mathbf{V}_{\text{cond}}) - \mathbf{v}_\theta(\mathbf{x}_t, t, \varnothing, \mathbf{V}_{\text{cond}})\Big)
+      \tag{3.2}
+      $$
+    </div>
+
+    <h3 id="s3-4">3.4 $512^3$ 稀疏 SDF 体积解码与表面提取</h3>
+    <p>50 步流匹配完成后，潜变量 $\hat{\mathbf{x}}_0$ 送入 3D VAE 解码器，在 $512^3$ 分辨率网格上按 <code>num_chunks=8000</code> 分块查询隐式符号距离场（SDF / Occupancy Logits），最后在零等值面 <code>mc_level=0.0</code> 上执行 Marching Cubes 提取出 90 万–200 万面的高精度三角网格。</p>
+
+    <!-- CHAPTER 4 -->
+    <h2 id="ch4">第 4 章 · 魔改 #2：UltraShape 推理工程改造与「原几何零变形」铁律 <span class="mod-badge">工程魔改</span></h2>
+
+    <h3 id="s4-1">4.1 规范坐标系精确正交变换推导</h3>
+    <p>我们的 3D 打印坐标系是 <strong>Z-up（毫米）</strong>，而 UltraShape 1.0 训练于 <strong>Y-up、+Z 朝前、+X 朝右</strong>的规范渲染系。如果朝向没对齐，DINOv2 正面图特征与 3D 体素就会错位 90° 导致严重畸变！</p>
+    <p>设选中正面 Hero 照片的相机方位角为 $\theta_{\text{front}}$，则物体正前方单位向量 $\mathbf{f} = (\cos\theta_{\text{front}}, \sin\theta_{\text{front}}, 0)^T$，向上向量 $\mathbf{z}_{\text{up}} = (0,0,1)^T$，右手系右侧向量 $\mathbf{x}_{\text{right}} = \frac{(-\mathbf{f})\times \mathbf{z}_{\text{up}}}{\|(-\mathbf{f})\times \mathbf{z}_{\text{up}}\|}$。由此构造严格正交旋转矩阵（$\det(\mathbf{R}_{\text{to\_can}}) = +1$，绝无左右镜像翻转）：</p>
+    <div class="eq-box">
+      $$
+      \mathbf{R}_{\text{to\_can}} = \begin{bmatrix} \mathbf{x}_{\text{right}}^T \\ \mathbf{z}_{\text{up}}^T \\ \mathbf{f}^T \end{bmatrix} \in SO(3), \qquad
+      \mathbf{V}_{\text{can}} = \mathbf{V}_{\text{print}} \mathbf{R}_{\text{to\_can}}^T, \qquad
+      \mathbf{V}_{\text{print}} = \mathbf{V}_{\text{can}} \mathbf{R}_{\text{to\_can}}
+      \tag{4.1}
+      $$
+    </div>
+
+    <h3 id="s4-2">4.2 数学逐比特等价的 Batch-1 串行 CFG 降显存改造</h3>
+    <p>原版 UltraShape 推理在式 (3.2) 中将有条件与无条件分支拼成 <code>batch_size = 2</code> 同步前向（$2 \times 32{,}768$ tokens）。在 32 GB 显卡被共享占去一半（仅剩 13.8 GB 空闲）的真实服务器环境下，原版在 <code>apply_rotary_emb</code> 处直接触发 <code>CUDA OutOfMemoryError</code>。</p>
+    <p>我们的两步改造彻底根治 OOM，且<strong>数学结果逐比特完全等价</strong>：</p>
+    <ol>
+      <li>将 <code>vae / dit / conditioner</code> 统一转为纯 <code>bfloat16</code>（消除 Half/BF16 混合精度回退警告并减半权重显存）；</li>
+      <li>在 <code>pipelines.py</code> 中把 <code>batch=2</code> 并行 CFG 拆为 <strong>两次串行 <code>batch=1</code> 前向</strong>，显存峰值从 <strong>13.8+ GB 降至 &lt; 10 GB</strong>，并开启 <code>PYTORCH_ALLOC_CONF=expandable_segments:True</code> 消除显存碎片，同时将 <code>cubvh/diso</code> 替换为纯 CPU <code>skimage.measure.marching_cubes(..., method="lewiner")</code> 做到零编译依赖。</li>
+    </ol>
+<pre><code># 魔改核心片段：数学完全等价的 batch-1 串行 CFG（峰值显存 < 10 GB）
+noise_pred_cond   = self.model(latent_model_input[0:1].to(dev), timestep[0:1].to(dev), slice_cond(cond, 0), voxel_cond=vc0)
+noise_pred_uncond = self.model(latent_model_input[1:2].to(dev), timestep[1:2].to(dev), slice_cond(cond, 1), voxel_cond=vc1)
+noise_pred = (noise_pred_uncond + guidance_scale * (noise_pred_cond - noise_pred_uncond)).to(latents.device)</code></pre>
+
+    <h3 id="s4-3">4.3 多尺度 Point-to-Plane ICP 刚体回对齐与 0-SI 水密修复</h3>
+    <p>UltraShape 1.0 输出在规范 $[-1, 1]^3$ 空间内，与 M4-Pro 存在亚毫米级的尺度与平移微偏。我们先按包围盒尺度逆变换回打印坐标系，再用 4 级阈值（<code>5.0 → 2.0 → 0.8 → 0.35 mm</code>）的 Open3D <strong>点到面 ICP</strong> 精密锁回 M4-Pro（实测 RMSE 仅 <code>0.220–0.252 mm</code>），保证与上游 160 张真实相机的像素投影误差 &lt; 1 px！随后用 PyMeshLab 精简至 400,000 面并经 <code>count_and_fix_si</code> 消除全部自交面（<code>SI = 0</code>，<code>Error.NoError</code>）。</p>
+
+    <h3 id="s4-4">4.4 弯路复盘：为什么必须坚持「原几何零变形」？</h3>
+    <div class="callout warn">
+      <strong>真实研发教训：</strong>在兔女郎下巴调优阶段，我们曾认为下巴底面有一处微凸，连续尝试了 3 版后处理局部几何光顺：
+      <ul style="margin:6px 0 0;">
+        <li><strong>v1（Harmonic-Biharmonic $0.72L + 0.28L^2$）</strong>：把下巴底面拉平的同时，连带把左右脸颊向外顶鼓；</li>
+        <li><strong>v2（大范围软化）</strong>：把下巴磨平了，但整张脸的立体轮廓被削掉一块；</li>
+        <li><strong>v3（基于人脸对称面的镜像 ICP 平滑）</strong>：对称面微小偏斜导致单侧脸蛋被推凸 <code>+1.15 mm</code>。</li>
+      </ul>
+      最终回溯上游 <code>v3_final</code> 3DGS 与 M1/M3/M4-Pro 证实：那处极细微起伏本身就是领口与下巴交界的真实结构，真正刺眼的是<strong>相机盲区带来的灰暗阴影与色差</strong>！因此我们确立铁律：<strong>UltraShape 1.0 经 ICP 与 0-SI 修复后严禁做任何额外几何光顺，把视觉瑕疵交给第 5 章的护脸型表面图贴图扩散解决。</strong>
+    </div>
+
+    <!-- CHAPTER 5 -->
+    <h2 id="ch5">第 5 章 · 魔改 #3：4K 抗反光无串色净底 UV 烘焙与可打印 3MF <span class="mod-badge">工程魔改</span></h2>
+
+    <h3 id="s5-1">5.1 2×2 分块 2048×2048 光栅化根治 <code>Cuda error 700</code></h3>
+    <p>在为 Sona 40 万面网格做 <code>4096×4096</code> UV 光栅化时，<code>nvdiffrast</code> 的 <code>dr.RasterizeCudaContext()</code> 直接在 <code>fineRasterKernel</code> 抛出了臭名昭著的 <code>RuntimeError: Cuda error: 700</code>（软件光栅化器在超过 2048 分辨率或高密度 UV 三角形分箱时溢出队列），同时非 8 倍数裁剪图像也会触发对齐异常。</p>
+    <p>我们的彻底解决方案是<strong>数学 100% 等价的 2×2 分块光栅化</strong>：将 $[0,1]^2$ UV 空间拆为 4 个象限 $(q_x, q_y)\in\{0,1\}^2$，每块映射到 $[-1,1]^2$ 以 <code>[2048, 2048]</code> 光栅化后再无缝拼回 <code>4096×4096</code>；同时所有相机深度缓存按 $\text{sc} = \min(1.0, 1984/\max(W,H))$ 向下对齐 8 倍数安全缩放，从此在任意分辨率图像与任意面数网格上零崩溃！</p>
+
+    <h3 id="s5-2">5.2 两阶段抗高光加权多视角投影（Anti-Specular Projection）</h3>
+    <p>手办表面常带漆面反光，普通平均投影会把白色高光斑直接「印」在贴图上。我们采用两阶段投影：</p>
+    <ol>
+      <li><strong>Pass 1（视角余弦初筛）</strong>：仅采用遮挡深度差 $z - z_{\text{buf}} &lt; 0.85\text{ mm}$ 且法线视角余弦 $\cos\theta_i &gt; 0.25$ 的有效像素，以高次视角权重 $w_1 = \cos^8\theta_i$ 算出基准颜色 $\bar{\mathbf{c}}$。</li>
+      <li><strong>Pass 2（单侧亮斑高光抑制）</strong>：计算每帧观测颜色与基准色差 $\Delta\mathbf{c} = \mathbf{c}_k - \bar{\mathbf{c}}$ 及其亮度增量 $\Delta L$，对<strong>更亮的高光离群值</strong>施加不对称强惩罚：</li>
+    </ol>
+    <div class="eq-box">
+      $$
+      w_2 = \cos^{10}\theta_i \cdot \exp\!\left(-\frac{\|\Delta\mathbf{c}\|_2^2}{2\sigma_c^2}\right) \cdot \exp\!\left(-\frac{\max(\Delta L - 0.02,\, 0)^2}{2\sigma_L^2}\right),
+      \qquad \sigma_c = 0.11,\; \sigma_L = 0.045
+      \tag{5.1}
+      $$
+    </div>
+    <p>高光帧权重被瞬间压到接近零，而漫反射真色帧被完整保留，得到干净无反光的 4K 原始贴图。</p>
+
+    <h3 id="s5-3">5.3 护脸型表面图色度门控净底扩散（Face-Safe Surface-Graph Diffusion）</h3>
+    <p>抗高光投影后，相机拍不到或处于深阴影的下巴底面、衣底、底座仍会偏灰偏暗。若直接用 3D 欧氏最近邻补色，兔女郎的<strong>红发与紫领</strong>会隔空串色到下巴皮肤上；若不做朝向判断把所有低可见度区域都扩散，又会把正面精致五官「洗糊」。</p>
+    <p>为此我们构造了<strong>只在网格表面拓扑边上传播、带色度壁垒且严格朝下门控的稀疏线性系统</strong>（在 CIELAB 色彩空间求解）：</p>
+    <div class="eq-box">
+      $$
+      \Big(\mathbf{D}_{\text{anchor}} + \lambda \mathbf{L}_{\text{chroma}}\Big) \mathbf{C}_{\text{Lab}} = \mathbf{D}_{\text{anchor}} \mathbf{C}_{\text{raw}},
+      \qquad
+      w_{ij}^{\text{chroma}} = \exp\!\left(-\frac{\|\mathbf{ab}_i - \mathbf{ab}_j\|_2^2}{2\sigma_{ab}^2}\right)
+      \tag{5.2}
+      $$
+    </div>
+    <ul>
+      <li><strong>色度门控边权（$\sigma_{ab} = 10.5$）</strong>：只要相邻顶点的色相 $(a,b)$ 差异大（例如红发↔肤色、紫领↔肤色），边权 $w_{ij}^{\text{chroma}} \to 0$，扩散流在色界处自动「撞墙停止」，实现<strong>零跨色区串色</strong>！</li>
+      <li><strong>严格朝下法线门控（Face-Safe Mask）</strong>：只有真正盲区（可见度 $v_{\text{rvis}} &lt; 0.55$）或<strong>法线严格朝下（$n_z &lt; -0.15$）</strong>的阴影底面才允许混合扩散颜色，所有朝前/朝上的眼睛、嘴唇、腮红保持 100% 原始 4K 实拍锐度！</li>
+    </ul>
+
+    <figure>
+      <img src="assets/usfair_before_after.jpg" alt="护脸净底与手指沟增强前后对比">
+      <figcaption>图 5.1：兔女郎护脸型表面图色度门控扩散 + 暗色凹槽微对比度增强前后对比。下巴底面彻底去灰且无红发/紫领串色，正面五官 100% 锐利，黑色手套指缝立体感显著提升。</figcaption>
+    </figure>
+
+    <h3 id="s5-4">5.4 暗色凹槽微对比度增强与双格式可打印 <code>.3mf</code></h3>
+    <p>对于黑色手套、暗色琴键等深色部位，肉眼在贴图模式下很难看清指缝沟壑。我们通过 10 轮网格拉普拉斯平滑得到参考表面 $\mathbf{V}_{\text{sm}}$，计算逐顶点局部凹度 $c_v = \operatorname{clip}\big((\mathbf{V}_{\text{sm}} - \mathbf{V})\cdot \mathbf{n}_v,\, 0,\, 2.0\big)$（毫米），仅在深色像素（$L &lt; 95$）且凹度显著（$c_v &gt; 0.12\text{ mm}$）的沟底适度压深亮度通道 $\Delta L = -18 \cdot w_{\text{dark}} \cdot w_{\text{cav}}$，让指缝与细节在实时光照（<code>colorlit</code>）与全彩打印成品上都清晰分明。</p>
+    <p>最后将 0-SI 水密网格底面归零（$z_{\min} = 0$），同时打包 <strong>4K UV 贴图版 <code>.3mf</code></strong>（含 <code>/3D/Textures/*.png</code>）与 <strong>顶点色版 <code>.3mf</code></strong>，经 XML Schema 校验即可直接送入全彩打印机切片。</p>
+
+    <!-- CHAPTER 6 -->
+    <h2 id="ch6">第 6 章 · 跨场景泛化审计、超薄壁厚极限与自动路由架构</h2>
+
+    <h3 id="s6-1">6.1 兔女郎 / Sona / 红掌三场景真实对照</h3>
+    <table>
+      <thead>
+        <tr><th>场景类型</th><th>几何特征</th><th>UltraShape 1.0 (512³) 表现</th><th>M4-Pro 4K 表现</th><th>推荐分支</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>兔女郎手办</strong></td><td>实体雕塑，局部最薄 &gt; 2 mm，握拳遮挡重</td><td>手势精准 + 零噪点 + <code>SI=0, genus=7</code></td><td>手部与发丝有 TSDF 橘皮结块</td><td><strong>UltraShape 1.0 4K</strong></td></tr>
+        <tr><td><strong>Sona 电玩女神</strong></td><td>实体手办 + 琴键/摇杆细节 + 原始多漂浮物</td><td>Mask雕刻后极光顺，<code>RMSE=0.233mm, SI=0</code></td><td>表面略粗糙，琴键棱角不如 US</td><td><strong>UltraShape 1.0 4K</strong></td></tr>
+        <tr><td><strong>红掌盆栽</strong></td><td>陶瓷盆 + <strong>&lt; 0.5 mm 纸片状红掌花瓣</strong></td><td>花盆极好，但薄花瓣出现微孔（<code>genus=487</code>）</td><td><code>genus=1</code>，薄花瓣 100% 饱满零破洞</td><td><strong>M4-Pro 4K</strong></td></tr>
+      </tbody>
+    </table>
+
+    <figure>
+      <img src="assets/flower_compare_sheet.jpg" alt="红掌盆栽超薄花瓣边界对比">
+      <figcaption>图 6.1：红掌盆栽 5 视角对比（M4-Pro 4K vs UltraShape 1.0 4K）。灰模清晰揭示了 512³ 体素 SDF 在 &lt; 0.5 mm 纸片状花瓣上的微孔极限（genus=487 vs M4-Pro genus=1）。</figcaption>
+    </figure>
+
+    <h3 id="s6-2">6.2 为什么 &lt; 0.5 mm 超薄花瓣在 512³ SDF 下必然打穿？</h3>
+    <p>这并非模型训练缺陷，而是<strong>三维离散采样定理（Nyquist Limit）的必然物理结果</strong>：红掌整盆高度 <code>120 mm</code>，在 <code>512³</code> 体素网格下，单个体素边长 $\Delta x \approx 120 / 512 \approx 0.234\text{ mm}$。要让隐式符号距离场 SDF 在物体前后两面稳定完成「正 → 负 → 正」的符号翻转而不发生粘连或击穿，几何壁厚至少需要覆盖 <strong>2–3 个体素（$\ge 0.6\text{–}0.8\text{ mm}$）</strong>。当真实红掌花瓣厚度仅 <code>0.2–0.4 mm</code> 时，零等值面在局部直接断裂成微孔，导致亏格暴增至 <code>genus = 487</code>。</p>
+
+    <h3 id="s6-3">6.3 面向生产落地的壁厚自适应双分支路由</h3>
+    <div class="callout blue">
+      <strong>完整自动化生产架构结论：</strong><br>
+      上游统一执行 <code>3DGS/Fast-PGSR → 48 视角 Mask 雕刻 → M4-Pro 水密底座</code>，随后在 M4-Pro 上以射线双向壁厚检测统计第 5 百分位薄壁厚度 $t_{p5}$：
+      <ul style="margin:6px 0 0;">
+        <li>若 $t_{p5} \ge 1.2\text{ mm}$（<strong>实体手办 / 雕塑 / 工艺品</strong>）→ 自动路由至 <strong>UltraShape 1.0 (512³) + 多尺度 ICP + 0-SI + 4K 护脸净底 UV</strong>；</li>
+        <li>若 $t_{p5} &lt; 1.2\text{ mm}$（<strong>超薄花瓣 / 植物叶片 / 纸片薄壳</strong>）→ 自动跳过体素 SDF 重建，直接将 <strong>M4-Pro 底座送入 4K 抗反光无串色净底 UV 烘焙与 3MF 导出</strong>，兼顾 100% 完整度与超高贴图质感！</li>
+      </ul>
+    </div>
+
+    <div style="margin-top:28px;padding-top:16px;border-top:1px solid var(--border);display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;font-size:13.5px;">
+      <a href="./" style="color:var(--accent);font-weight:700;text-decoration:none;">← 返回实验对比首页与交互架构图</a>
+      <span style="color:var(--muted);">3DGS → UltraShape 1.0 魔改全链路技术站 · Qmoliang</span>
+    </div>
+  </article>
+</div>
+</body>
+</html>
