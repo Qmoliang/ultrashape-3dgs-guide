@@ -1,0 +1,47 @@
+{
+  "total_frames_audited": 381,
+  "total_vertices": 50002,
+  "unseen_all381_pct": 2.87,
+  "sparse_lt5_pct": 0.05,
+  "well_seen_pct": 97.09,
+  "zones": [
+    {
+      "zone": "头顶与帽檐 (Top/Head 88%-100%)",
+      "unseen_pct": 1.7,
+      "sparse_pct": 0.2
+    },
+    {
+      "zone": "面部与颈下 (Face/Chin 76%-88%)",
+      "unseen_pct": 0.0,
+      "sparse_pct": 0.0
+    },
+    {
+      "zone": "躯干、双臂与腋下 (Torso/Arms/Armpits 48%-76%)",
+      "unseen_pct": 0.8,
+      "sparse_pct": 0.0
+    },
+    {
+      "zone": "胯部与双腿内侧 (Legs/Inner Thighs 8%-48%)",
+      "unseen_pct": 0.4,
+      "sparse_pct": 0.1
+    },
+    {
+      "zone": "鞋底与草地接触面 (Shoe Soles 0%-8%)",
+      "unseen_pct": 29.8,
+      "sparse_pct": 0.0
+    }
+  ],
+  "icp_fitness": 0.9929,
+  "icp_rmse_mm": 0.194,
+  "topo": {
+    "vertices": 50002,
+    "faces": 100000,
+    "watertight": true,
+    "boundary_edges": 0,
+    "nonmanifold_edges": 0,
+    "genus": 0,
+    "manifold_status": "Error.NoError"
+  },
+  "SI": 0,
+  "az_front": 85.28
+}

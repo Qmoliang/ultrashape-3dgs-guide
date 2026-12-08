@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>真人 360° 环拍 3D 实战教学与全 381 帧盲区审计 · 3DGS → UltraShape 1.0</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+  }
+}
+</script>
+<style>
+:root {
+  --bg: #EEF0F2; --surface: #FFFFFF; --ink: #0F1115; --body: #2A2E35; --muted: #7A7F88;
+  --line: #D4D8DF; --line-strong: #C4C9CF; --hot: #FF5A1F; --hot-deep: #D9430F; --hot-soft: #FFE1D3;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --serif: "Newsreader", "Songti SC", Georgia, serif;
+  --sans: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--body); font-family: var(--sans); line-height: 1.72; -webkit-font-smoothing: antialiased; }
+header.topbar { position: sticky; top: 0; z-index: 80; height: 56px; padding: 0 clamp(16px, 4.5vw, 56px); display: flex; align-items: center; justify-content: space-between; gap: 14px; background: rgba(238,240,242,0.88); backdrop-filter: blur(12px); border-bottom: 1px solid rgba(196,201,207,0.7); }
+.brand { display: inline-flex; align-items: center; gap: 9px; text-decoration: none; color: var(--ink); font-family: var(--mono); font-size: 12.5px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; }
+.brand-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--hot); box-shadow: 0 0 10px rgba(255,90,31,0.75); }
+nav.nav { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+nav.nav a { text-decoration: none; color: var(--body); font-size: 13px; font-weight: 500; }
+nav.nav a:hover { color: var(--hot); }
+nav.nav a.nav-cta { font-family: var(--mono); font-size: 12px; color: #fff; background: var(--ink); padding: 5px 12px; border-radius: 999px; }
+nav.nav a.nav-cta:hover { background: var(--hot); }
+.wrap { max-width: 1260px; margin: 0 auto; padding: 28px clamp(16px, 4.5vw, 56px) 84px; }
+.eyebrow { font-family: var(--mono); font-size: 11.5px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+.eyebrow::before { content: ""; width: 18px; height: 1px; background: var(--hot); }
+h1 { margin: 0 0 10px; font-family: var(--serif); font-weight: 400; color: var(--ink); font-size: clamp(30px, 3.8vw, 48px); line-height: 1.1; letter-spacing: -0.025em; }
+h1 em { font-style: italic; color: var(--hot-deep); }
+.lead { margin: 0 0 18px; max-width: 900px; font-size: 15px; color: var(--body); }
+.metric-strip { display: flex; flex-wrap: wrap; gap: 9px; margin-bottom: 22px; }
+.delta-pill { display: inline-flex; align-items: center; border-radius: 999px; overflow: hidden; font-family: var(--mono); font-size: 11.5px; border: 1px solid rgba(255,90,31,0.25); background: #fff; }
+.delta-pill .left { background: var(--hot); color: #fff; padding: 4px 10px; font-weight: 600; }
+.delta-pill .right { background: var(--hot-soft); color: var(--hot-deep); padding: 4px 10px; font-weight: 500; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 20px 22px; margin-bottom: 24px; box-shadow: 0 4px 20px rgba(15,17,21,0.04); }
+.card h2 { margin: 0 0 12px; font-family: var(--serif); font-weight: 500; font-size: 24px; color: var(--ink); letter-spacing: -0.015em; }
+.viewer-grid { display: grid; grid-template-columns: 1.45fr 0.85fr; gap: 18px; align-items: stretch; }
+@media (max-width: 960px) { .viewer-grid { grid-template-columns: 1fr; } }
+.stage-wrap { position: relative; border-radius: 12px; overflow: hidden; border: 1px solid var(--line-strong); background: #131720; min-height: 540px; }
+#host3d { width: 100%; height: 540px; }
+.hud-status { position: absolute; left: 12px; bottom: 12px; background: rgba(15,17,21,0.84); border: 1px solid rgba(255,255,255,0.16); color: #DCE3ED; font-family: var(--mono); font-size: 11.5px; padding: 5px 10px; border-radius: 999px; pointer-events: none; }
+.legend-box { position: absolute; right: 12px; bottom: 12px; background: rgba(15,17,21,0.86); border: 1px solid rgba(255,255,255,0.16); color: #E8EEF5; font-size: 11.5px; padding: 7px 11px; border-radius: 10px; display: none; gap: 10px; align-items: center; }
+.legend-box.show { display: inline-flex; }
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 4px; vertical-align: middle; }
+.controls-row { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 12px; }
+button.tab { border: 1px solid var(--line-strong); background: rgba(238,240,242,0.7); color: var(--body); padding: 6px 12px; border-radius: 999px; cursor: pointer; font-size: 12.5px; font-weight: 600; transition: all .18s; }
+button.tab:hover { border-color: var(--ink); color: var(--ink); }
+button.tab.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+button.tab.hot.active { background: var(--hot); border-color: var(--hot); color: #fff; }
+.audit-panel { background: #FAFBFD; border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; justify-content: space-between; }
+.audit-panel h3 { margin: 0 0 8px; font-size: 15.5px; color: var(--ink); }
+.zone-row { margin-bottom: 10px; }
+.zone-lbl { display: flex; justify-content: space-between; font-size: 12.5px; margin-bottom: 4px; }
+.zone-lbl span:last-child { font-family: var(--mono); font-weight: 600; color: var(--hot-deep); }
+.bar-bg { height: 7px; background: #E4E8EE; border-radius: 999px; overflow: hidden; }
+.bar-fill { height: 100%; background: linear-gradient(90deg, #FF7A3C, #FF3B00); border-radius: 999px; }
+.callout { background: #FFF7F3; border: 1px solid #FFD4BF; border-left: 3px solid var(--hot); border-radius: 0 10px 10px 0; padding: 11px 14px; font-size: 13.3px; color: #3D1F14; margin-top: 10px; }
+.step-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-top: 12px; }
+.step-card { background: #FAFBFD; border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+.step-num { font-family: var(--mono); font-size: 11px; font-weight: 600; color: var(--hot); letter-spacing: 0.08em; text-transform: uppercase; }
+.step-card h3 { margin: 4px 0 8px; font-size: 16px; color: var(--ink); }
+.step-card p { margin: 0; font-size: 13.8px; color: var(--body); }
+figure { margin: 14px 0 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #14171D; }
+figure img { width: 100%; height: auto; display: block; }
+figcaption { background: #FAFBFD; border-top: 1px solid var(--line); padding: 9px 12px; font-size: 12.8px; color: var(--muted); }
+code { background: #ECEFF3; padding: 1px 5px; border-radius: 4px; font-family: var(--mono); font-size: 12.3px; }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="./"><span class="brand-dot"></span>3DGS → UltraShape 1.0 · 真人实战实验室</a>
+  <nav class="nav">
+    <a href="./">← 返回主展示站</a>
+    <a href="tutorial.html">6 章数学推导教程</a>
+    <a href="#walkthrough" class="nav-cta">6 步实操教学 ↓</a>
+  </nav>
+</header>
+
+<div class="wrap">
+  <div class="eyebrow">REAL-SCENE 360° HUMAN ORBIT · NERFSTUDIO PERSON · LIVE WEBGL + 381-FRAME BLIND-SPOT AUDIT</div>
+  <h1>户外真人 360° 环拍：<em>交互式 3D 模型</em> 与全视频盲区审计</h1>
+  <p class="lead">基于真实户外山谷 360° 真人环拍视频（对标兔女郎选取 <strong>191 帧</strong> 训练 Fast-PGSR + UltraShape 1.0），并用视频中<strong>全部 381 帧</strong>真实相机位姿逐顶点做射线审计——<strong>在 3D 模型上直接用信号橙高亮标出「无论怎么挑帧都完全拍不到、必须靠模型想象」的区域</strong>。</p>
+
+  <div class="metric-strip">
+    <span class="delta-pill"><span class="left">训练帧数</span><span class="right">191 帧（对标兔女郎 174 帧）</span></span>
+    <span class="delta-pill"><span class="left">ICP 贴合</span><span class="right">99.29% · RMSE 0.194 mm</span></span>
+    <span class="delta-pill"><span class="left">水密拓扑</span><span class="right">SI = 0 · genus = 0 · Error.NoError</span></span>
+    <span class="delta-pill"><span class="left">381 帧实拍覆盖</span><span class="right">97.09% 真实测量</span></span>
+    <span class="delta-pill"><span class="left">全视频盲区 (AI脑补)</span><span class="right">仅 2.87%（已高亮标记）</span></span>
+  </div>
+
+  <!-- INTERACTIVE 3D VIEWER + 381-FRAME BLIND-SPOT AUDIT -->
+  <section class="card">
+    <h2>1. 交互式 3D 真人模型（左键旋转 · 滚轮缩放 · 右键平移）</h2>
+    <div class="controls-row" id="modeBtns">
+      <button class="tab active" data-mode="us_color">★★ UltraShape 1.0 4K 贴图 + 光照</button>
+      <button class="tab hot" data-mode="blindspot">🔴 全 381 帧盲区 / AI 脑补高亮标记</button>
+      <button class="tab" data-mode="us_clay">UltraShape 1.0 统一灰模 (Clay)</button>
+      <button class="tab" data-mode="m4_color">M4-Pro 4K 底座对比</button>
+    </div>
+    <div class="controls-row" id="viewBtns">
+      <button class="tab active" data-view="front">正面</button>
+      <button class="tab" data-view="q3l">左前 3/4</button>
+      <button class="tab" data-view="q3r">右前 3/4</button>
+      <button class="tab" data-view="back">背面</button>
+      <button class="tab" data-view="under">🔍 仰视查盲区 (-45° 看手心/裆部/鞋底)</button>
+      <button class="tab" data-view="top">俯视头顶</button>
+    </div>
+
+    <div class="viewer-grid">
+      <div class="stage-wrap">
+        <div id="host3d"></div>
+        <div class="hud-status" id="st3d">正在加载轻量化 3D 模型…</div>
+        <div class="legend-box" id="legendBox">
+          <span><i class="dot" style="background:#FF3B00;"></i>381帧全盲区 (AI脑补 2.87%)</span>
+          <span><i class="dot" style="background:#F5B023;"></i>擦边少于5帧 (0.05%)</span>
+          <span><i class="dot" style="background:#D8DEE6;"></i>实拍充分覆盖 (97.09%)</span>
+        </div>
+      </div>
+
+      <div class="audit-panel">
+        <div>
+          <h3>全视频 381 帧盲区定量报告</h3>
+          <p style="font-size:13px;color:var(--muted);margin:0 0 14px;">对最终 UltraShape 1.0 网格的 50,002 个顶点，逐一投射至视频<strong>全部 381 帧</strong> COLMAP 相机检查是否被遮挡且满足入射角 $\cos\theta &gt; 0.20$：</p>
+
+          <div class="zone-row">
+            <div class="zone-lbl"><span>鞋底与草地接触面 (0%–8%)</span><span>29.8% 全盲区</span></div>
+            <div class="bar-bg"><div class="bar-fill" style="width:29.8%;"></div></div>
+          </div>
+          <div class="zone-row">
+            <div class="zone-lbl"><span>头顶与毛线帽顶褶皱 (88%–100%)</span><span>1.7% 全盲区</span></div>
+            <div class="bar-bg"><div class="bar-fill" style="width:12%;"></div></div>
+          </div>
+          <div class="zone-row">
+            <div class="zone-lbl"><span>躯干、腋下与双手握杖内侧 (48%–76%)</span><span>0.8% 全盲区</span></div>
+            <div class="bar-bg"><div class="bar-fill" style="width:8%;"></div></div>
+          </div>
+          <div class="zone-row">
+            <div class="zone-lbl"><span>胯部与双腿内侧缝隙 (8%–48%)</span><span>0.4% 全盲区</span></div>
+            <div class="bar-bg"><div class="bar-fill" style="width:5%;"></div></div>
+          </div>
+          <div class="zone-row">
+            <div class="zone-lbl"><span>面部与颈部 (76%–88%)</span><span style="color:#0E6A47;">0.0% 盲区</span></div>
+            <div class="bar-bg"><div class="bar-fill" style="width:0%;"></div></div>
+          </div>
+        </div>
+
+        <div class="callout">
+          <strong>如何亲自验证「哪里是 AI 想象的」？</strong><br>
+          点击上方 <strong>「🔴 全 381 帧盲区 / AI 脑补高亮标记」</strong> 再点 <strong>「🔍 仰视查盲区 (-45°)」</strong>：你会立刻看到<strong>鞋底接地面、胸前双手握杖遮挡的手心/腕内侧、以及双腿裆部内侧</strong>亮起鲜艳的信号橙——这些位置无论从原视频里抽多少帧都拍不到，几何完全由 Screened Poisson + UltraShape 1.0 闭合想象，颜色由表面图色度门控扩散平滑补全！
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6-STEP HANDS-ON WALKTHROUGH USING THIS EXACT MODEL -->
+  <section id="walkthrough" class="card">
+    <h2>2. 以本模型为例：从 360° 真人环拍视频到水密 4K 模型的 6 步实战教学</h2>
+    <div class="step-grid">
+      <div class="step-card">
+        <div class="step-num">STEP 01 · 抽帧、去畸变与人物抠图</div>
+        <h3>191 帧均匀采样 + DeepLabV3 前景分割</h3>
+        <p>从 381 帧户外环拍中按步长 2 抽取 <strong>191 帧</strong>（与兔女郎 174 帧同量级），将 OPENCV 畸变相机统一去畸变为 <code>PINHOLE</code>；再用 <code>DeepLabV3-ResNet101</code>（COCO class 15）自动分割徒步者最大连通轮廓，剔除 10 公里山谷背景干扰。</p>
+      </div>
+      <div class="step-card">
+        <div class="step-num">STEP 02 · Fast-PGSR 3DGS 与聚焦 TSDF</div>
+        <h3>20,000 步平面高斯 + Mask 聚焦体积融合</h3>
+        <p>在 191 帧完整图上训练 <code>Fast-PGSR</code>（20k 步，单/多视角平面法线深度约束）。导出网格时不对整座山谷做低精融合，而是用人物 Mask 裁剪深度图并仅在人体包络内以 <code>voxel = 1/220 身高</code> 做聚焦式 <code>ScalableTSDFVolume</code> 提取，6 秒即得 20 万面精细人体初模。</p>
+      </div>
+      <div class="step-card">
+        <div class="step-num">STEP 03 · 魔改 #1：48 视角雕刻与 M4-Pro</div>
+        <h3>剥离草地背景 + 自动挑选正面 Hero 图</h3>
+        <p>通过 48 视角 Mask 视觉外壳雕刻（命中率 $\ge 78\%$）剥离脚底周围残余草丛，用 PCA 主轴 + 相机朝上向量自动摆正至 <code>120 mm</code> Z-up 打印坐标系；Screened Poisson + GPU 保边双边滤波输出 <strong>260k 面、<code>genus=0, SI=0</code></strong> 的 M4-Pro 骨架，并在 6 方位扇区自动筛出正面直立图 <code>#2 (az=+85.3°)</code>。</p>
+      </div>
+      <div class="step-card">
+        <div class="step-num">STEP 04 · 魔改 #2：UltraShape 1.0 (512³)</div>
+        <h3>体素锚定精修 + 99.29% 精度 ICP 回对齐</h3>
+        <p>以正交旋转 $R_{\text{to\_can}}$ 对齐规范 Y-up/+Z-front 系，结合 32,768 稀疏体素条件与 <code>#2</code> 正面 RGBA 照片，在 <strong>Batch-1 串行 CFG + bfloat16 (&lt;10 GB 显存)</strong> 下跑 50 步流匹配扩散并解码 $512^3$ SDF；经 4 级点面 ICP 精密锁回 M4-Pro（<strong>fitness=99.29%, RMSE=0.194 mm</strong>），坚持<strong>原几何零变形</strong>。</p>
+      </div>
+      <div class="step-card">
+        <div class="step-num">STEP 05 · 全 381 帧盲区射线审计</div>
+        <h3>定量区分「实拍测量」与「模型想象」</h3>
+        <p>将最终 <code>0-SI</code> 水密网格投射回原视频<strong>全部 381 帧</strong> COLMAP 相机做深度遮挡与入射角测试。实测 97.09% 表面有 $\ge 5$ 帧实拍支撑，仅 <strong>2.87%</strong> 属于全视频物理盲区（鞋底、手心握杖内侧、裆部内侧），打包为独立顶点色 <code>.mesh</code> 供交互核验。</p>
+      </div>
+      <div class="step-card">
+        <div class="step-num">STEP 06 · 魔改 #3：4K 抗反光净底与暗沟增强</div>
+        <h3>2×2 分块 4K 光栅化 + 表面图色度扩散</h3>
+        <p>采用 2×2 分块 <code>2048×2048</code> <code>nvdiffrast</code> 光栅化杜绝 CUDA 700 溢出，执行两阶段抗高光投影，并对盲区与朝下阴影（$n_z &lt; -0.15$）施加色度门控表面图扩散（$\sigma_{ab}=10.5$）+ 深色衣褶/手部暗沟微对比度增强，最终轻量化打包至仅 ~6.9 MB 直接上线 GitHub Pages！</p>
+      </div>
+    </div>
+
+    <figure>
+      <img src="assets/person/person_compare_sheet.jpg" alt="户外真人5视角对比与381帧盲区热力图">
+      <figcaption>图 1：同相机 5 视角离线高清对照（上至下：M4-Pro 4K、UltraShape 1.0 4K、UltraShape 1.0 灰模、全 381 帧盲区标记图——注意最右列仰视视角下，鞋底、手心握杖内侧与裆部内侧亮起鲜明信号橙）。</figcaption>
+    </figure>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px;">
+      <figure style="margin:0;">
+        <img src="assets/person_step1_masks.jpg" alt="Step 1 DeepLabV3 人物自动抠图">
+        <figcaption>图 2（Step 1）：DeepLabV3-ResNet101 在 6 个方位自动分割户外徒步者轮廓，精准隔离山谷背景。</figcaption>
+      </figure>
+      <figure style="margin:0;">
+        <img src="assets/person/person_hero_cands.jpg" alt="Step 3 自动 Hero-View 候选图">
+        <figcaption>图 3（Step 3）：6 方位自动评分筛出的候选图，锁定 #2 (az=+85.3°, frame_00015) 作为 UltraShape 正面参考。</figcaption>
+      </figure>
+    </div>
+  </section>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const host = document.getElementById('host3d');
+const st = document.getElementById('st3d');
+const legend = document.getElementById('legendBox');
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#131720');
+const camera = new THREE.PerspectiveCamera(34, 1, 0.5, 2000);
+camera.up.set(0, 0, 1);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.NoToneMapping;
+host.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.minDistance = 40;
+controls.maxDistance = 520;
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x4b5568, 1.35));
+const key = new THREE.DirectionalLight(0xffffff, 2.0); key.position.set(120, 140, 190); scene.add(key);
+const fill = new THREE.DirectionalLight(0xa3c5ff, 0.85); fill.position.set(-140, -60, 100); scene.add(fill);
+const rim = new THREE.DirectionalLight(0xffdfd0, 0.65); rim.position.set(20, -160, -80); scene.add(rim);
+
+const lut = Float32Array.from({ length: 256 }, (_, i) => {
+  const c = i / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+});
+
+// Camera views computed from az_front = 85.28 deg, center = [0, 0, 60]
+const AZ0 = 85.28 * Math.PI / 180;
+const CTR = new THREE.Vector3(0, 0, 60);
+function camPos(dAzDeg, elDeg, dist = 250) {
+  const a = AZ0 + dAzDeg * Math.PI / 180;
+  const e = elDeg * Math.PI / 180;
+  return new THREE.Vector3(
+    CTR.x + dist * Math.cos(e) * Math.cos(a),
+    CTR.y + dist * Math.cos(e) * Math.sin(a),
+    CTR.z + dist * Math.sin(e)
+  );
+}
+const VIEWS = {
+  front: camPos(0, 10, 245),
+  q3l:   camPos(45, 12, 245),
+  q3r:   camPos(-45, 12, 245),
+  back:  camPos(180, 12, 245),
+  under: camPos(18, -46, 225),
+  top:   camPos(0, 72, 245),
+};
+
+camera.position.copy(VIEWS.front);
+controls.target.copy(CTR);
+controls.update();
+
+function resize() {
+  const w = host.clientWidth || 1, h = host.clientHeight || 540;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(host);
+resize();
+
+const cache = {};
+let curMesh = null;
+const clayMat = new THREE.MeshStandardMaterial({ color: 0xd0d4dc, roughness: 0.72, metalness: 0.04 });
+
+async function loadUV(key, url, texUrl) {
+  if (cache[key]) return cache[key];
+  const [buf, tex] = await Promise.all([
+    fetch(url).then(r => r.arrayBuffer()),
+    new THREE.TextureLoader().loadAsync(texUrl),
+  ]);
+  const dv = new DataView(buf);
+  const nv = dv.getUint32(0, true), nf = dv.getUint32(4, true);
+  let off = 8;
+  const pos = new Float32Array(buf, off, nv * 3); off += nv * 12;
+  const uv = new Float32Array(buf, off, nv * 2); off += nv * 8;
+  const idx = new Uint32Array(buf, off, nf * 3);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  geo.setIndex(new THREE.BufferAttribute(idx, 1));
+  geo.computeVertexNormals();
+  tex.colorSpace = THREE.SRGBColorSpace; tex.flipY = true; tex.anisotropy = 8;
+  const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.62, metalness: 0.02 });
+  cache[key] = { geo, mat, nf };
+  return cache[key];
+}
+
+async function loadVcol(key, url) {
+  if (cache[key]) return cache[key];
+  const buf = await fetch(url).then(r => r.arrayBuffer());
+  const dv = new DataView(buf);
+  const nv = dv.getUint32(0, true), nf = dv.getUint32(4, true);
+  let off = 8;
+  const pos = new Float32Array(buf, off, nv * 3); off += nv * 12;
+  const col8 = new Uint8Array(buf, off, nv * 4); off += nv * 4;
+  const idx = new Uint32Array(buf, off, nf * 3);
+  const col = new Float32Array(nv * 3);
+  for (let i = 0; i < nv; i++) { col[i*3] = lut[col8[i*4]]; col[i*3+1] = lut[col8[i*4+1]]; col[i*3+2] = lut[col8[i*4+2]]; }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.setIndex(new THREE.BufferAttribute(idx, 1));
+  geo.computeVertexNormals();
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, metalness: 0.02 });
+  cache[key] = { geo, mat, nf };
+  return cache[key];
+}
+
+async function setMode(mode) {
+  document.querySelectorAll('#modeBtns button').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+  legend.classList.toggle('show', mode === 'blindspot');
+  st.textContent = '加载 3D 资产中…';
+  let data, mat, label;
+  if (mode === 'us_color') {
+    data = await loadUV('us', 'assets/person/person_us_uv.uvmesh', 'assets/person/person_us_2k.jpg');
+    mat = data.mat; label = 'UltraShape 1.0 4K 贴图 + 光照';
+  } else if (mode === 'us_clay') {
+    data = await loadUV('us', 'assets/person/person_us_uv.uvmesh', 'assets/person/person_us_2k.jpg');
+    mat = clayMat; label = 'UltraShape 1.0 统一灰模 (Clay)';
+  } else if (mode === 'm4_color') {
+    data = await loadUV('m4', 'assets/person/person_m4_uv.uvmesh', 'assets/person/person_m4_2k.jpg');
+    mat = data.mat; label = 'M4-Pro 4K 底座对比';
+  } else {
+    data = await loadVcol('bs', 'assets/person/person_blindspot.mesh');
+    mat = data.mat; label = '全 381 帧盲区 / AI 脑补标记图 (橙红=全视频不可见)';
+  }
+  if (curMesh) scene.remove(curMesh);
+  curMesh = new THREE.Mesh(data.geo, mat);
+  scene.add(curMesh);
+  st.textContent = `${label} · ${(data.nf/1000).toFixed(0)}k 面 · SI=0 水密`;
+}
+
+document.querySelectorAll('#modeBtns button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+document.querySelectorAll('#viewBtns button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('#viewBtns button').forEach(x => x.classList.toggle('active', x === b));
+  camera.position.copy(VIEWS[b.dataset.view]);
+  controls.target.copy(CTR);
+  controls.update();
+}));
+
+function animate() {
+  requestAnimationFrame(animate);
+  controls.update();
+  renderer.render(scene, camera);
+}
+animate();
+setMode('us_color');
+</script>
+</body>
+</html>
